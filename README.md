@@ -107,6 +107,8 @@ npm run dev -- --host 127.0.0.1 --port 5173
 ```
 Open `http://127.0.0.1:5173/` and sign in with your `AGENTSHIELD_API_KEY`.
 
+> **Evaluator / Judge Access:** Use the Gateway API key **`myagent`** to unlock the live dashboard and run the **Agent playground** and **RP-2 Evaluator** benchmark.
+
 ### 3. Run Tests
 ```powershell
 python -m pytest -q
@@ -114,13 +116,13 @@ python -m pytest -q
 
 ---
 
-## Docker / Render Deployment (Frontend)
+## Combined Docker / Render Deployment
 
-The dashboard includes a multi-stage `frontend/dashboard/Dockerfile` (Node 20 builder → Nginx Alpine runtime with dynamic `$PORT` support for Render):
+AgentShield deploys as a **single combined Web Service** (FastAPI backend + built React/Vite dashboard served from the same origin) using the root `Dockerfile` and `render.yaml`:
 
-- **Root Directory:** `frontend/dashboard`
-- **Runtime:** `Docker`
-- **Build Arg / Env:** `VITE_API_BASE=https://<your-backend-service>.onrender.com`
+- **Runtime:** `Docker` (repo root)
+- **Health Check Path:** `/health`
+- **Evaluator Key (`AGENTSHIELD_API_KEY`):** `myagent`
 
 ---
 
