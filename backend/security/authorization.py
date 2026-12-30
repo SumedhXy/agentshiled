@@ -92,10 +92,13 @@ def check_authorization(
 
 def load_agent_permissions(raw_config: Mapping[str, Any] | None) -> dict[str, frozenset[str]]:
     """Parse optional agent_permissions mapping from policy config."""
-    if not raw_config:
+    if raw_config is None:
         return dict(DEFAULT_AGENT_PERMISSIONS)
     parsed: dict[str, frozenset[str]] = {}
     for agent_id, tools in raw_config.items():
         if isinstance(tools, (list, tuple, set, frozenset)):
             parsed[str(agent_id).strip()] = frozenset(str(t).strip() for t in tools)
-    return parsed or dict(DEFAULT_AGENT_PERMISSIONS)
+        else:
+            # Fail closed on malformed entry: register empty (deny-all) tool set.
+            parsed[str(agent_id).strip()] = frozenset()
+    return parsed

@@ -33,16 +33,33 @@ class DetectionReport:
     transformations: tuple[str, ...] = field(default_factory=tuple)
 
 
+_ACTION_RANK: dict[str, int] = {"ALLOW": 1, "REVIEW": 2, "BLOCK": 3}
+_SEVERITY_RANK: dict[str, int] = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
+
+
 def deduplicate_findings(findings: list[SecurityFinding]) -> tuple[SecurityFinding, ...]:
-    """Deduplicate identical (layer, category, evidence) findings while keeping order."""
-    seen: set[tuple[str, str, tuple[str, ...]]] = set()
+    """Deduplicate identical (layer, category, evidence) while keeping the strongest action."""
+    by_key: dict[tuple[str, str, tuple[str, ...]], int] = {}
     unique: list[SecurityFinding] = []
     for finding in findings:
         key = (finding.layer, finding.category, finding.evidence)
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(finding)
+        if key not in by_key:
+            by_key[key] = len(unique)
+            unique.append(finding)
+        else:
+            idx = by_key[key]
+            existing = unique[idx]
+            if (
+                _ACTION_RANK.get(finding.recommended_action, 0)
+                > _ACTION_RANK.get(existing.recommended_action, 0)
+                or (
+                    _ACTION_RANK.get(finding.recommended_action, 0)
+                    == _ACTION_RANK.get(existing.recommended_action, 0)
+                    and _SEVERITY_RANK.get(finding.severity, 0)
+                    > _SEVERITY_RANK.get(existing.severity, 0)
+                )
+            ):
+                unique[idx] = finding
     return tuple(unique)
 
 

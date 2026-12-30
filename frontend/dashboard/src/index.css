@@ -87,25 +87,27 @@ h3 {
   background: #F1F5F9 !important;
 }
 
-.float-panel {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFF 100%);
-  border-color: #E2E8F0;
-  box-shadow:
-    0 1px 3px rgba(15, 23, 42, 0.04),
-    0 10px 26px -6px rgba(15, 23, 42, 0.06),
-    inset 0 1px 0 #FFFFFF;
-  transition: transform 220ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
-}
+@layer components {
+  .float-panel {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFF 100%);
+    border-color: #E2E8F0;
+    box-shadow:
+      0 1px 3px rgba(15, 23, 42, 0.04),
+      0 10px 26px -6px rgba(15, 23, 42, 0.06),
+      inset 0 1px 0 #FFFFFF;
+    transition: transform 220ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+  }
 
-.float-panel:hover {
-  transform: translateY(-1px);
-  border-color: #CBD5E1;
-  box-shadow:
-    0 4px 10px rgba(15, 23, 42, 0.05),
-    0 14px 30px -6px rgba(15, 23, 42, 0.08),
-    inset 0 1px 0 #FFFFFF;
+  .float-panel:hover {
+    transform: translateY(-1px);
+    border-color: #CBD5E1;
+    box-shadow:
+      0 4px 10px rgba(15, 23, 42, 0.05),
+      0 14px 30px -6px rgba(15, 23, 42, 0.08),
+      inset 0 1px 0 #FFFFFF;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

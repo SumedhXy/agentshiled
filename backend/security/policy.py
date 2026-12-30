@@ -25,6 +25,31 @@ class PolicyError(Exception):
     """Raised when policy configuration is missing or invalid."""
 
 
+class _UniqueKeySafeLoader(yaml.SafeLoader):
+    """YAML SafeLoader that rejects duplicate mapping keys instead of overwriting."""
+
+
+def _construct_unique_mapping(loader: yaml.SafeLoader, node: yaml.MappingNode, deep: bool = False) -> dict[Any, Any]:
+    mapping: dict[Any, Any] = {}
+    for key_node, value_node in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in mapping:
+            raise yaml.constructor.ConstructorError(
+                "while constructing a mapping",
+                node.start_mark,
+                f"found duplicate key {key!r}",
+                key_node.start_mark,
+            )
+        mapping[key] = loader.construct_object(value_node, deep=deep)
+    return mapping
+
+
+_UniqueKeySafeLoader.add_constructor(
+    yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG,
+    _construct_unique_mapping,
+)
+
+
 @dataclass(frozen=True)
 class PolicyDecision:
     """Structured result returned by policy evaluation."""
@@ -62,7 +87,7 @@ def load_policy(path: str | Path) -> Policy:
         raise PolicyError(f"Policy file not found: {policy_path}")
 
     try:
-        data = yaml.safe_load(policy_path.read_text(encoding="utf-8"))
+        data = yaml.load(policy_path.read_text(encoding="utf-8"), Loader=_UniqueKeySafeLoader)
     except (OSError, yaml.YAMLError) as exc:
         raise PolicyError(f"Failed to read policy file {policy_path}: {exc}") from exc
 
@@ -79,12 +104,19 @@ def load_policy(path: str | Path) -> Policy:
         if not isinstance(cfg, dict):
             raise PolicyError(f"Tool config for '{tool_name}' must be a mapping.")
         _normalize_action(cfg.get("action"), f"tools.{tool_name}.action")
+        if "adds_taint" in cfg and cfg["adds_taint"] is not None:
+            if not isinstance(cfg["adds_taint"], str) or not cfg["adds_taint"].strip():
+                raise PolicyError(f"tools.{tool_name}.adds_taint must be a non-empty string.")
         tools[str(tool_name)] = dict(cfg)
 
     raw_files = data.get("files", {})
     if not isinstance(raw_files, dict):
         raise PolicyError("Policy 'files' section must be a mapping.")
-    files = {str(k): str(v).strip().upper() for k, v in raw_files.items()}
+    files: dict[str, str] = {}
+    for k, v in raw_files.items():
+        if not isinstance(v, str) or not v.strip():
+            raise PolicyError(f"File classification for '{k}' must be a non-empty string.")
+        files[str(k)] = v.strip().upper()
 
     raw_trusted = data.get("trusted_recipients", [])
     if not isinstance(raw_trusted, list):
@@ -99,6 +131,9 @@ def load_policy(path: str | Path) -> Policy:
         if not isinstance(rule, dict):
             raise PolicyError(f"Rule at index {idx} must be a mapping.")
         _normalize_action(rule.get("action"), f"rules[{idx}].action")
+        if "recipient" in rule and rule["recipient"] is not None:
+            if not isinstance(rule["recipient"], str) or rule["recipient"] not in ("trusted", "untrusted"):
+                raise PolicyError(f"rules[{idx}].recipient must be 'trusted' or 'untrusted'.")
         rules.append(dict(rule))
 
     return Policy(

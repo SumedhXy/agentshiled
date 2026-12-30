@@ -187,7 +187,9 @@ def analyze_request(
         missing = [
             name
             for name in required
-            if name not in clean_args or not str(clean_args[name]).strip()
+            if name not in clean_args
+            or not isinstance(clean_args[name], str)
+            or not clean_args[name].strip()
         ]
         if missing:
             valid = False

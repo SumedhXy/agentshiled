@@ -98,7 +98,7 @@ def inspect_dlp(
         str(request.arguments.get(field, "")) for field in ("subject", "body")
     )
     norm = normalize_content(outbound_text)
-    texts_to_inspect = [outbound_text, *norm.decoded_segments, *norm.hidden_segments]
+    texts_to_inspect = [outbound_text, norm.normalized, *norm.decoded_segments, *norm.hidden_segments]
 
     if recipient_trust == "untrusted" and outbound_text.strip():
         for candidate in texts_to_inspect:
@@ -138,7 +138,9 @@ def inspect_dlp(
                     )
                 )
 
-    if recipient_trust == "untrusted" and _has_high_entropy_secret(outbound_text):
+    if recipient_trust == "untrusted" and any(
+        _has_high_entropy_secret(candidate) for candidate in texts_to_inspect
+    ):
         findings.append(
             SecurityFinding(
                 layer="dlp_engine",

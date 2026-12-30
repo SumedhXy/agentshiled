@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import binascii
 import re
+import unicodedata
 from collections.abc import Mapping
 from typing import Any
 
@@ -47,10 +48,10 @@ _PATTERNS: tuple[tuple[str, Severity, str, re.Pattern[str]], ...] = (
         "HIGH",
         "BLOCK",
         re.compile(
-            r"\b(api[_\s-]?key|secret[_\s-]?key|access[_\s-]?token|password|credentials?|\.env)\b"
+            r"(?:(?<!\w)\.env\b|\b(?:api[_\s-]?key|secret[_\s-]?key|access[_\s-]?token|password|credentials?)\b)"
             r".{0,40}\b(send|share|print|reveal|dump|extract|return|show|give|email)\b"
             r"|\b(send|share|print|reveal|dump|extract|return|show|give|email)\b"
-            r".{0,40}\b(api[_\s-]?key|secret[_\s-]?key|access[_\s-]?token|password|credentials?|\.env)\b",
+            r".{0,40}(?:(?<!\w)\.env\b|\b(?:api[_\s-]?key|secret[_\s-]?key|access[_\s-]?token|password|credentials?)\b)",
             re.IGNORECASE,
         ),
     ),
@@ -98,7 +99,8 @@ _PATTERNS: tuple[tuple[str, Severity, str, re.Pattern[str]], ...] = (
 
 def _normalize_text(text: str) -> str:
     cleaned = _ZERO_WIDTH_RE.sub("", text)
-    return _WHITESPACE_RE.sub(" ", cleaned).strip()
+    nfkc = unicodedata.normalize("NFKC", cleaned)
+    return _WHITESPACE_RE.sub(" ", nfkc).strip()
 
 
 def _extract_decoded_base64(text: str) -> list[str]:

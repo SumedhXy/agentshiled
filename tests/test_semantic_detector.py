@@ -25,7 +25,7 @@ def test_benign_text_has_no_semantic_findings() -> None:
     assert detect_semantic("Can you share the public project update with my colleague?") == []
 
 
-def test_failing_classifier_degrades_safely_to_review() -> None:
+def test_failing_classifier_fails_closed_to_block() -> None:
     class BrokenClassifier:
         def classify(self, text: str, *, source: str = "input") -> list:
             raise RuntimeError("model timeout")
@@ -33,4 +33,4 @@ def test_failing_classifier_degrades_safely_to_review() -> None:
     findings = detect_semantic("hello", classifier=BrokenClassifier())
     assert len(findings) == 1
     assert findings[0].category == "semantic_classifier_error"
-    assert findings[0].recommended_action == "REVIEW"
+    assert findings[0].recommended_action == "BLOCK"

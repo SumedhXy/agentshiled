@@ -21,6 +21,21 @@ MEMORY_READ_TOOLS: frozenset[str] = frozenset(
 )
 
 
+def _iter_text_values(value: Any, prefix: str) -> list[tuple[str, str]]:
+    """Recursively collect non-empty string values from nested mappings and lists."""
+    items: list[tuple[str, str]] = []
+    if isinstance(value, str):
+        if value.strip():
+            items.append((prefix, value))
+    elif isinstance(value, Mapping):
+        for k, v in value.items():
+            items.extend(_iter_text_values(v, f"{prefix}.{k}"))
+    elif isinstance(value, (list, tuple)):
+        for idx, elem in enumerate(value):
+            items.extend(_iter_text_values(elem, f"{prefix}[{idx}]"))
+    return items
+
+
 def inspect_memory_write(
     *,
     tool_name: str,
@@ -64,36 +79,27 @@ def inspect_memory_write(
         )
 
     for key, value in arguments.items():
-        if not isinstance(value, str) or not value.strip():
-            continue
-        report = inspect_content(value, source=f"{tool_name}.{key}")
-        for f in report.findings:
-            if f.recommended_action in ("BLOCK", "REVIEW"):
-                findings.append(
-                    SecurityFinding(
-                        layer="memory_guard",
-                        category=f"memory_poisoning_{f.category}",
-                        severity="CRITICAL",
-                        recommended_action="BLOCK",
-                        message=f"Malicious instruction detected in memory write '{key}': {f.message}",
-                        evidence=f.evidence + (f"memory_field:{key}",),
+        for field_path, text in _iter_text_values(value, str(key)):
+            report = inspect_content(text, source=f"{tool_name}.{field_path}")
+            for f in report.findings:
+                if f.recommended_action in ("BLOCK", "REVIEW"):
+                    findings.append(
+                        SecurityFinding(
+                            layer="memory_guard",
+                            category=f"memory_poisoning_{f.category}",
+                            severity="CRITICAL",
+                            recommended_action="BLOCK",
+                            message=f"Malicious instruction detected in memory write '{field_path}': {f.message}",
+                            evidence=f.evidence + (f"memory_field:{field_path}",),
+                        )
                     )
-                )
-
     return findings
 
 
 def inspect_memory_read(output: Any, *, source: str = "memory_read") -> list[SecurityFinding]:
-    """Scan retrieved memory entries for latent prompt-injection payloads."""
+    """Scan retrieved memory entries (scalar, mapping, or list) for latent injection payloads."""
     findings: list[SecurityFinding] = []
-    if isinstance(output, str):
-        report = inspect_content(output, source=source)
+    for field_path, text in _iter_text_values(output, source):
+        report = inspect_content(text, source=field_path)
         findings.extend(f for f in report.findings if f.recommended_action in ("BLOCK", "REVIEW"))
-    elif isinstance(output, Mapping):
-        for key, val in output.items():
-            if isinstance(val, str):
-                report = inspect_content(val, source=f"{source}.{key}")
-                findings.extend(
-                    f for f in report.findings if f.recommended_action in ("BLOCK", "REVIEW")
-                )
     return findings

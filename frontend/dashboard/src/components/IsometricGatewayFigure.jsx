@@ -31,6 +31,10 @@ function buildAgentShieldScene() {
     [0, 0, 0],
     [380, 0, 0],
     [0, 200, 0],
+    [380, 200, 0],
+    [0, 0, 96],
+    [380, 0, 96],
+    [0, 200, 96],
     [380, 200, 96],
   ];
   const P = fitProjection(envelope, VIEW_W, VIEW_H, { pad: 34, azimuth: 42 });

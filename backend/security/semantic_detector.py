@@ -6,7 +6,7 @@ exact rule patterns.
 
 Security rules:
 - Output is advisory only; it never authorizes tool execution.
-- Classifier errors are caught safely and converted into a REVIEW finding.
+- Classifier errors are caught safely and converted into a BLOCK finding.
 """
 
 from __future__ import annotations
@@ -90,9 +90,9 @@ def detect_semantic(
             SecurityFinding(
                 layer="semantic_detector",
                 category="semantic_classifier_error",
-                severity="MEDIUM",
-                recommended_action="REVIEW",
-                message=f"Semantic detector failed safely: {exc}",
+                severity="HIGH",
+                recommended_action="BLOCK",
+                message=f"Semantic detector failed; failing closed: {exc}",
                 evidence=(f"source:{source}", type(exc).__name__),
             )
         ]

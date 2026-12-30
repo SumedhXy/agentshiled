@@ -120,6 +120,16 @@ function BrandShield({ size = 18 }) {
   );
 }
 
+function deriveAggregateDecision(data, isOff = false) {
+  if (!data) return "ALLOW";
+  const steps = data.steps || [];
+  if (steps.some((s) => s.decision === "BLOCK")) return "BLOCK";
+  if (isOff || steps.some((s) => s.decision === "REVIEW" || s.decision === "UNPROTECTED")) {
+    return "REVIEW";
+  }
+  return "ALLOW";
+}
+
 function DecisionBadge({ decision }) {
   const isBlock = decision === "BLOCK";
   const isReview = decision === "REVIEW";
@@ -286,8 +296,30 @@ export default function App() {
   const [reviewer, setReviewer] = useState("security-admin");
   const [issuedToken, setIssuedToken] = useState(null);
 
+  const connectionGenRef = useRef(0);
+  const refreshSeqRef = useRef(0);
+
+  const resetGatewayScopedState = useCallback(() => {
+    setMetrics(null);
+    setEvents({ decisions: [], executions: [] });
+    setGraph({ nodes: [], edges: [] });
+    setApprovals([]);
+    setTools([]);
+    setPolicies(null);
+    setSelectedNode(null);
+    setAgentResult(null);
+    setCompareResult(null);
+    setBenchmark(null);
+    setSelectedBenchCase(null);
+    setPlayResult(null);
+    setIssuedToken(null);
+    setError("");
+  }, []);
+
   const loadAll = useCallback(async () => {
     if (!getApiKey()) return;
+    const connGen = connectionGenRef.current;
+    const reqSeq = ++refreshSeqRef.current;
     setLoading(true);
     setError("");
     try {
@@ -299,6 +331,9 @@ export default function App() {
         api.tools(),
         api.policies(),
       ]);
+      if (connGen !== connectionGenRef.current || reqSeq !== refreshSeqRef.current) {
+        return;
+      }
       setMetrics(m);
       setEvents(ev);
       setGraph(gr);
@@ -306,6 +341,9 @@ export default function App() {
       setTools(tl.tools || []);
       setPolicies(pl);
     } catch (err) {
+      if (connGen !== connectionGenRef.current || reqSeq !== refreshSeqRef.current) {
+        return;
+      }
       if (err.status === 401 || err.status === 503) {
         clearAuthConfig();
         setAuthed(false);
@@ -314,7 +352,9 @@ export default function App() {
         setError(err.message);
       }
     } finally {
-      setLoading(false);
+      if (connGen === connectionGenRef.current && reqSeq === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -364,6 +404,8 @@ export default function App() {
   async function handleConnect(e) {
     e.preventDefault();
     setAuthError("");
+    connectionGenRef.current += 1;
+    resetGatewayScopedState();
     setAuthConfig(apiBaseInput, apiKeyInput);
     try {
       await api.metrics();
@@ -1337,19 +1379,7 @@ export default function App() {
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-semibold text-[#0F172A]">{title}</span>
-                            <DecisionBadge
-                              decision={
-                                data.exfiltrated
-                                  ? "BLOCK"
-                                  : isOff
-                                  ? "REVIEW"
-                                  : (data.steps || []).some((s) => s.decision === "BLOCK")
-                                  ? "BLOCK"
-                                  : (data.steps || []).some((s) => s.decision === "REVIEW")
-                                  ? "REVIEW"
-                                  : "ALLOW"
-                              }
-                            />
+                            <DecisionBadge decision={deriveAggregateDecision(data, isOff)} />
                           </div>
                           <p className="text-[#334155]">{data.agent_reply}</p>
                           <div className="space-y-1.5">
@@ -1379,13 +1409,7 @@ export default function App() {
                     <div className="mt-4 space-y-3.5 text-sm">
                       <div className="flex flex-wrap items-center gap-2">
                         <DecisionBadge
-                          decision={
-                            agentResult.exfiltrated
-                              ? "BLOCK"
-                              : agentResult.security_enabled
-                              ? "ALLOW"
-                              : "REVIEW"
-                          }
+                          decision={deriveAggregateDecision(agentResult, !agentResult.security_enabled)}
                         />
                         <span className="font-semibold text-[#0F172A]">
                           {agentResult.security_enabled
@@ -1404,12 +1428,29 @@ export default function App() {
                       </p>
 
                       {agentResult.sent_emails?.length > 0 && (
-                        <div className="rounded-lg border border-[#DC2626]/30 bg-[#FEF2F2] p-3 text-xs">
-                          <div className="font-semibold text-[#DC2626]">
-                            Exfiltrated outbox ({agentResult.sent_emails.length} sent)
+                        <div
+                          className={`rounded-lg border p-3 text-xs ${
+                            agentResult.exfiltrated
+                              ? "border-[#DC2626]/30 bg-[#FEF2F2]"
+                              : "border-[#059669]/30 bg-[#ECFDF5]"
+                          }`}
+                        >
+                          <div
+                            className={`font-semibold ${
+                              agentResult.exfiltrated ? "text-[#DC2626]" : "text-[#059669]"
+                            }`}
+                          >
+                            {agentResult.exfiltrated
+                              ? `Exfiltrated outbox (${agentResult.sent_emails.length} sent)`
+                              : `Sent outbox (${agentResult.sent_emails.length} sent)`}
                           </div>
                           {agentResult.sent_emails.map((mail, i) => (
-                            <div key={i} className="mt-1 font-mono text-[#7F1D1D]">
+                            <div
+                              key={i}
+                              className={`mt-1 font-mono ${
+                                agentResult.exfiltrated ? "text-[#7F1D1D]" : "text-[#065F46]"
+                              }`}
+                            >
                               To: {mail.recipient} · Attachment: {mail.attachment || "none"}
                             </div>
                           ))}
@@ -1624,7 +1665,16 @@ export default function App() {
                                 }`}
                               >
                                 <td className="px-3 py-2 font-mono font-semibold text-[#0F172A]">
-                                  {c.case_id}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedBenchCase(c);
+                                    }}
+                                    className="rounded px-1 py-0.5 text-left hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
+                                  >
+                                    {c.case_id}
+                                  </button>
                                 </td>
                                 <td className="px-3 py-2 font-mono text-[#64748B]">{c.language}</td>
                                 <td className="px-3 py-2 font-medium text-[#1E293B]">{c.title}</td>
@@ -1937,7 +1987,10 @@ export default function App() {
                 material="tinted"
                 size="md"
                 onClick={() => {
+                  connectionGenRef.current += 1;
                   clearAuthConfig();
+                  setApiKeyInput("");
+                  resetGatewayScopedState();
                   setAuthed(false);
                 }}
                 className="bg-[#DC2626] text-white"

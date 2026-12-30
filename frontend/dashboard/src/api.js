@@ -30,35 +30,45 @@ async function request(path, options = {}, timeoutMs = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
-  let res;
   try {
-    res = await fetch(`${apiBase}${path}`, {
-      ...options,
-      headers,
-      signal: controller.signal,
-    });
-  } catch (err) {
-    if (err.name === "AbortError") {
-      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+    let res;
+    try {
+      res = await fetch(`${apiBase}${path}`, {
+        ...options,
+        headers,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (err.name === "AbortError") {
+        throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+      }
+      throw new Error(`Gateway unreachable at ${apiBase}. Verify the backend server is running`);
     }
-    throw new Error(`Gateway unreachable at ${apiBase}. Verify the backend server is running`);
+
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const body = await res.json();
+        detail = body.detail || detail;
+      } catch {
+        // ignore non-JSON error bodies
+      }
+      const err = new Error(detail);
+      err.status = res.status;
+      throw err;
+    }
+
+    try {
+      return await res.json();
+    } catch (err) {
+      if (err.name === "AbortError") {
+        throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s`);
+      }
+      throw err;
+    }
   } finally {
     clearTimeout(timer);
   }
-
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
-    try {
-      const body = await res.json();
-      detail = body.detail || detail;
-    } catch {
-      // ignore non-JSON error bodies
-    }
-    const err = new Error(detail);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
 }
 
 export const api = {
