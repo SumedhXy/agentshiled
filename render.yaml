@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: agentshield-backend
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m uvicorn backend.api.app:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: AGENTSHIELD_API_KEY
+        generateValue: true
+      - key: AGENTSHIELD_ALLOWED_ORIGINS
+        value: "*"
+      - key: GOOGLE_API_KEY
+        sync: false
+
+  - type: web
+    name: agentshield-dashboard
+    runtime: docker
+    rootDir: frontend/dashboard
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: VITE_API_BASE
+        sync: false

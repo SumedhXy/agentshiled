@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+pyyaml
+python-dotenv
+strands-agents
+strands-agents-tools
+google-genai
+pydantic
