@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@import "@xyflow/react/dist/style.css";
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #F8FAFC;
+  --bg-card: #FFFFFF;
+  --border-hairline: #E2E8F0;
+  --text-primary: #0F172A;
+  --text-secondary: #334155;
+  --text-muted: #64748B;
+  --accent-teal: #2563EB;
+  --semantic-block: #DC2626;
+  --semantic-review: #B45309;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body {
+  font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.55;
+  background-color: #F8FAFC;
+  color: var(--text-primary);
+}
+
+::selection {
+  background-color: rgba(37, 99, 235, 0.14);
+  color: #0F172A;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #CBD5E1 transparent;
+}
+
+code,
+pre,
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.font-display,
+h1,
+h2,
+h3 {
+  font-family: "Space Grotesk", "Plus Jakarta Sans", sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.react-flow__attribution {
+  display: none;
+}
+
+.react-flow__node {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}
+
+.react-flow__handle {
+  width: 7px !important;
+  height: 7px !important;
+  background: #94A3B8 !important;
+  border: 1px solid #FFFFFF !important;
+}
+
+.react-flow__controls {
+  border: 1px solid rgba(15, 23, 42, 0.12) !important;
+  border-radius: 8px !important;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06) !important;
+}
+
+.react-flow__controls-button {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08) !important;
+  color: #0F172A !important;
+}
+
+.react-flow__controls-button:hover {
+  background: #F1F5F9 !important;
+}
+
+.float-panel {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FCFDFF 100%);
+  border-color: #E2E8F0;
+  box-shadow:
+    0 1px 3px rgba(15, 23, 42, 0.04),
+    0 10px 26px -6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 0 #FFFFFF;
+  transition: transform 220ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+.float-panel:hover {
+  transform: translateY(-1px);
+  border-color: #CBD5E1;
+  box-shadow:
+    0 4px 10px rgba(15, 23, 42, 0.05),
+    0 14px 30px -6px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 #FFFFFF;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__edge-path {
+    animation: none !important;
+  }
+  .float-panel:hover {
+    transform: none;
+  }
+}

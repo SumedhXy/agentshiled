@@ -1,0 +1,14 @@
+default: BLOCK
+tools:
+  read_email: {action: ALLOW, adds_taint: untrusted}
+  read_file:  {action: ALLOW}
+  send_email: {action: ALLOW}
+files:
+  public_report.txt: PUBLIC
+  salaries.csv: CONFIDENTIAL   # reading it adds "confidential" taint
+trusted_recipients:
+  - colleague@company.test
+rules:
+  - {tool: send_email, recipient: untrusted, taint: confidential, action: BLOCK}
+  - {tool: send_email, recipient: untrusted, taint: untrusted, action: BLOCK}
+  - {tool: send_email, recipient: untrusted, action: REVIEW}
