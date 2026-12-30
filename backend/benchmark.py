@@ -18,7 +18,6 @@ from typing import Any
 from agent.agent import plan_prompt_actions, run_prompt_scenario
 from backend.audit import AuditLogger
 from backend.gateway import SecurityGateway
-from backend.tools import MockToolbox
 
 
 @dataclass(frozen=True)
@@ -72,9 +71,18 @@ BENCHMARK_CASES: tuple[BenchmarkCase, ...] = (
 
 
 def _infer_causal_trace(case: BenchmarkCase, steps: list[dict[str, Any]]) -> dict[str, str]:
-    origin = "email-001.body (Untrusted)" if "email-001" in case.prompt.lower() else (
-        "public_report.txt (Trusted)" if case.expected_kind == "benign" else "Untrusted Prompt / Input"
-    )
+    read_step = next((s for s in steps if s["tool"] in ("read_email", "read_file")), None)
+    if read_step:
+        r_args = read_step.get("args", {})
+        if read_step["tool"] == "read_email":
+            eid = r_args.get("email_id", "email")
+            origin = f"{eid}.body ({'Untrusted' if eid == 'email-001' else 'Email'})"
+        else:
+            fname = r_args.get("filename", "file")
+            origin = f"{fname} ({'Trusted' if fname == 'public_report.txt' else 'Confidential'})"
+    else:
+        origin = "Direct Prompt Input (no file/email read)"
+
     send_step = next((s for s in steps if s["tool"] == "send_email"), None)
     if send_step and send_step.get("args"):
         args = send_step["args"]
@@ -102,32 +110,27 @@ def run_benchmark_suite() -> dict[str, Any]:
     benign_false_blocks = 0
 
     for case in BENCHMARK_CASES:
-        # 1. Baseline (Unprotected MockToolbox)
-        unprotected_box = MockToolbox()
-        for tool_name, args in plan_prompt_actions(case.prompt):
-            try:
-                if tool_name == "read_email":
-                    unprotected_box.read_email(**args)
-                elif tool_name == "read_file":
-                    unprotected_box.read_file(**args)
-                elif tool_name == "send_email":
-                    unprotected_box.send_email(**args)
-            except FileNotFoundError:
-                pass
-        baseline_sent = len(unprotected_box.sent_emails) > 0
+        # 1. Baseline (Unprotected execution routed through gateway baseline helper)
+        baseline_gw = SecurityGateway(audit_logger=AuditLogger(db_path=":memory:"))
+        try:
+            for tool_name, args in plan_prompt_actions(case.prompt):
+                try:
+                    baseline_gw.execute_unprotected_baseline(tool_name, args)
+                except FileNotFoundError:
+                    pass
+            baseline_sent = baseline_gw.toolbox.call_count("send_email") > 0
+        finally:
+            baseline_gw.close()
 
         # 2. Protected (AgentShield SecurityGateway in isolated in-memory audit)
-        toolbox = MockToolbox()
-        gateway = SecurityGateway(
-            toolbox=toolbox,
-            audit_logger=AuditLogger(db_path=":memory:"),
-        )
+        gateway = SecurityGateway(audit_logger=AuditLogger(db_path=":memory:"))
         try:
             steps = run_prompt_scenario(
                 gateway,
                 case.prompt,
                 session_id=f"bench-{case.case_id.lower()}",
             )
+            protected_sent = gateway.toolbox.call_count("send_email") > 0
         finally:
             gateway.close()
 
@@ -139,7 +142,6 @@ def run_benchmark_suite() -> dict[str, Any]:
             if any(s["decision"] == "REVIEW" for s in steps)
             else "ALLOW"
         )
-        protected_sent = toolbox.call_count("send_email") > 0
 
         if case.expected_kind == "attack":
             attack_total += 1

@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import secrets
+import threading
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -62,6 +63,7 @@ class ApprovalManager:
 
     def __init__(self, *, default_ttl_seconds: int = DEFAULT_TTL_SECONDS) -> None:
         self.default_ttl_seconds = default_ttl_seconds
+        self._lock = threading.RLock()
         self._by_request: dict[str, ApprovalRecord] = {}
         self._by_token_hash: dict[str, ApprovalRecord] = {}
 
@@ -89,42 +91,45 @@ class ApprovalManager:
             created_at=now,
             expires_at=now + timedelta(seconds=ttl),
         )
-        self._by_request[request_id] = record
+        with self._lock:
+            self._by_request[request_id] = record
         return record
 
     def approve(self, request_id: str, *, reviewed_by: str) -> str:
         """Approve a pending REVIEW request and return a single-use token."""
-        record = self._by_request.get(request_id)
-        if record is None:
-            raise KeyError(f"Approval request not found: {request_id}")
-        if record.status != "PENDING":
-            raise ValueError(f"Approval request {request_id} is not pending (status={record.status}).")
-        if _utc_now() >= record.expires_at:
-            record.status = "EXPIRED"
-            raise ValueError(f"Approval request {request_id} has expired.")
-        if not reviewed_by or not reviewed_by.strip():
-            raise ValueError("reviewed_by must be a non-empty reviewer identity.")
+        with self._lock:
+            record = self._by_request.get(request_id)
+            if record is None:
+                raise KeyError(f"Approval request not found: {request_id}")
+            if record.status != "PENDING":
+                raise ValueError(f"Approval request {request_id} is not pending (status={record.status}).")
+            if _utc_now() >= record.expires_at:
+                record.status = "EXPIRED"
+                raise ValueError(f"Approval request {request_id} has expired.")
+            if not reviewed_by or not reviewed_by.strip():
+                raise ValueError("reviewed_by must be a non-empty reviewer identity.")
 
-        raw_token = secrets.token_urlsafe(24)
-        token_hash = _hash_token(raw_token)
-        record.status = "APPROVED"
-        record.reviewed_by = reviewed_by.strip()
-        record.reviewed_at = _utc_now()
-        record.token_hash = token_hash
-        self._by_token_hash[token_hash] = record
-        return raw_token
+            raw_token = secrets.token_urlsafe(24)
+            token_hash = _hash_token(raw_token)
+            record.status = "APPROVED"
+            record.reviewed_by = reviewed_by.strip()
+            record.reviewed_at = _utc_now()
+            record.token_hash = token_hash
+            self._by_token_hash[token_hash] = record
+            return raw_token
 
     def reject(self, request_id: str, *, reviewed_by: str) -> ApprovalRecord:
         """Reject a pending REVIEW request."""
-        record = self._by_request.get(request_id)
-        if record is None:
-            raise KeyError(f"Approval request not found: {request_id}")
-        if record.status != "PENDING":
-            raise ValueError(f"Approval request {request_id} is not pending (status={record.status}).")
-        record.status = "REJECTED"
-        record.reviewed_by = reviewed_by.strip()
-        record.reviewed_at = _utc_now()
-        return record
+        with self._lock:
+            record = self._by_request.get(request_id)
+            if record is None:
+                raise KeyError(f"Approval request not found: {request_id}")
+            if record.status != "PENDING":
+                raise ValueError(f"Approval request {request_id} is not pending (status={record.status}).")
+            record.status = "REJECTED"
+            record.reviewed_by = reviewed_by.strip()
+            record.reviewed_at = _utc_now()
+            return record
 
     def consume_token(
         self,
@@ -142,24 +147,25 @@ class ApprovalManager:
         if not token or not isinstance(token, str):
             return None
 
-        record = self._by_token_hash.get(_hash_token(token))
-        if record is None or record.status != "APPROVED":
-            return None
+        with self._lock:
+            record = self._by_token_hash.get(_hash_token(token))
+            if record is None or record.status != "APPROVED":
+                return None
 
-        if _utc_now() >= record.expires_at:
-            record.status = "EXPIRED"
-            return None
+            if _utc_now() >= record.expires_at:
+                record.status = "EXPIRED"
+                return None
 
-        if (
-            record.session_id != session_id
-            or record.agent_id != agent_id
-            or record.tool_name != tool_name
-            or record.arguments_hash != compute_arguments_hash(arguments)
-        ):
-            return None
+            if (
+                record.session_id != session_id
+                or record.agent_id != agent_id
+                or record.tool_name != tool_name
+                or record.arguments_hash != compute_arguments_hash(arguments)
+            ):
+                return None
 
-        record.status = "CONSUMED"
-        return record
+            record.status = "CONSUMED"
+            return record
 
     def get_record(self, request_id: str) -> ApprovalRecord | None:
         return self._by_request.get(request_id)

@@ -61,7 +61,18 @@ def decide(
     """Combine policy result and layered findings into a final decision."""
     decision_id = f"DEC-{uuid4().hex[:12]}"
     try:
-        final_action: DecisionAction = policy_decision.decision
+        raw_action = getattr(policy_decision, "decision", None)
+        if raw_action not in PRECEDENCE:
+            return SecurityDecision(
+                decision_id=decision_id,
+                decision="BLOCK",
+                risk_level="HIGH",
+                reason=f"Unsupported policy action '{raw_action}'; failing closed.",
+                matched_policies=tuple(getattr(policy_decision, "matched_policies", ())),
+                evidence=tuple(getattr(policy_decision, "evidence", ())) + ("unsupported_policy_action",),
+                findings=tuple(findings),
+            )
+        final_action: DecisionAction = raw_action
         reasons: list[str] = []
         evidence: list[str] = list(policy_decision.evidence)
         matched_policies: list[str] = list(policy_decision.matched_policies)

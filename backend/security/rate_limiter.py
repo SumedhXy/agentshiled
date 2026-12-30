@@ -53,12 +53,21 @@ class SlidingWindowRateLimiter:
         tool_name: str,
     ) -> list[SecurityFinding]:
         """Record a call attempt if within limits, or return a BLOCK finding."""
-        now = self._time_fn()
         agent_key = f"agent:{session_id}:{agent_id}"
         tool_key = f"tool:{session_id}:{agent_id}:{tool_name}"
         tool_limit = self.tool_limits.get(tool_name)
 
         with self._lock:
+            now = self._time_fn()
+            # Prune inactive session buckets when the window map grows.
+            if len(self._windows) > 256:
+                stale_keys = [
+                    k for k, b in self._windows.items()
+                    if (self._evict_expired(b, now) is None) and not b
+                ]
+                for k in stale_keys:
+                    self._windows.pop(k, None)
+
             agent_bucket = self._windows.setdefault(agent_key, deque())
             self._evict_expired(agent_bucket, now)
 

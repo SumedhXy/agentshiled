@@ -58,6 +58,18 @@ def inspect_content(
     normalized = normalize_content(text)
     raw_findings: list[SecurityFinding] = []
 
+    if normalized.truncated:
+        raw_findings.append(
+            SecurityFinding(
+                layer="content_normalizer",
+                category="content_truncated",
+                severity="HIGH",
+                recommended_action="BLOCK",
+                message="Content exceeded maximum inspection length and was truncated; failing closed.",
+                evidence=("content:truncated", "owasp:LLM01"),
+            )
+        )
+
     candidates: list[tuple[str, str]] = [(source, normalized.normalized)]
     for seg in normalized.hidden_segments:
         candidates.append((f"{source}:html_hidden", seg))

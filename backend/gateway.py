@@ -508,5 +508,13 @@ class SecurityGateway:
                 risk_level="HIGH",
             )
 
+    def execute_unprotected_baseline(
+        self,
+        tool_name: str,
+        arguments: Mapping[str, Any] | None = None,
+    ) -> Any:
+        """Execute a mock tool directly for unprotected baseline benchmarks only."""
+        return self.toolbox.execute(tool_name, dict(arguments) if isinstance(arguments, Mapping) else {})
+
     def close(self) -> None:
         self.audit_logger.close()
