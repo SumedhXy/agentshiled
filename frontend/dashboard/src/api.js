@@ -1,4 +1,8 @@
-const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const DEFAULT_API_BASE =
+  import.meta.env.VITE_API_BASE ||
+  (typeof window !== "undefined" && window.location.port !== "5173"
+    ? window.location.origin
+    : "http://127.0.0.1:8000");
 
 export function getApiBase() {
   return localStorage.getItem("agentshield_api_base") || DEFAULT_API_BASE;

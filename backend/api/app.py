@@ -16,11 +16,13 @@ from __future__ import annotations
 from collections import Counter
 import json
 import os
+from pathlib import Path
 import secrets
 from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
@@ -658,6 +660,11 @@ def create_app(
         from backend.benchmark import run_benchmark_suite
 
         return run_benchmark_suite()
+
+    # Serve built React dashboard when frontend/dashboard/dist is present (combined deploy).
+    dist_dir = Path(__file__).resolve().parent.parent.parent / "frontend" / "dashboard" / "dist"
+    if dist_dir.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="dashboard")
 
     return app
 
