@@ -376,20 +376,46 @@ export default function AttackGraph({ graph, onSelectNode, heightClass = "h-[440
   }, [graph]);
 
   return (
-    <div
-      className={`${heightClass} overflow-hidden rounded-xl border border-[#E2E8F0] bg-white`}
-    >
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        edgeTypes={EDGE_TYPES}
-        onNodeClick={(_evt, node) => onSelectNode?.(node.data.raw)}
-        fitView
-        fitViewOptions={{ padding: 0.18 }}
-      >
-        <Background color="#CBD5E1" gap={26} size={1} />
-        <Controls />
-      </ReactFlow>
+    <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2 text-[11px] font-medium text-[#64748B]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span>1. Source / Asset</span>
+          <span className="text-[#CBD5E1]">→</span>
+          <span>2. Sticky Taint</span>
+          <span className="text-[#CBD5E1]">→</span>
+          <span>3. Agent</span>
+          <span className="text-[#CBD5E1]">→</span>
+          <span className="font-semibold text-[#0F172A]">4. AgentShield Gateway</span>
+          <span className="text-[#CBD5E1]">→</span>
+          <span>5. Tool Decision</span>
+          <span className="text-[#CBD5E1]">→</span>
+          <span>6. Destination</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#059669]" /> Allow
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#D97706]" /> Taint
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <span className="h-2 w-2 rounded-full bg-[#DC2626]" /> Block
+          </span>
+        </div>
+      </div>
+      <div className={heightClass}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          edgeTypes={EDGE_TYPES}
+          onNodeClick={(_evt, node) => onSelectNode?.(node.data.raw)}
+          fitView
+          fitViewOptions={{ padding: 0.18 }}
+        >
+          <Background color="#CBD5E1" gap={26} size={1} />
+          <Controls />
+        </ReactFlow>
+      </div>
     </div>
   );
 }
