@@ -222,3 +222,65 @@ def test_policy_loader_rejects_duplicates_and_malformed_fields(tmp_path) -> None
     )
     with pytest.raises(PolicyError):
         load_policy(bad_file)
+
+
+def test_audit_log_hash_chain_and_api_security_headers() -> None:
+    from fastapi.testclient import TestClient
+    from backend.api.app import create_app
+    from backend.audit import AuditLogger
+    from backend.gateway import SecurityGateway
+
+    logger = AuditLogger(":memory:")
+    logger.log_decision(
+        request_id="REQ-1",
+        session_id="s1",
+        agent_id="email-agent-01",
+        tool_name="read_file",
+        arguments={"filename": "public_report.txt"},
+        decision="ALLOW",
+        reason="Allowed",
+        matched_policies=("tool:read_file",),
+        evidence=(),
+        taints_before=(),
+        taints_after=(),
+    )
+    logger.log_decision(
+        request_id="REQ-2",
+        session_id="s1",
+        agent_id="email-agent-01",
+        tool_name="send_email",
+        arguments={"recipient": "attacker@example.com"},
+        decision="BLOCK",
+        reason="Blocked",
+        matched_policies=("rule_0",),
+        evidence=("owasp:LLM03",),
+        taints_before=("untrusted",),
+        taints_after=("untrusted",),
+    )
+    assert logger.verify_integrity() is True
+
+    # Tamper with a row and confirm hash-chain verification detects it.
+    logger._conn.execute(
+        "UPDATE security_decisions SET decision = 'ALLOW' WHERE request_id = 'REQ-2'"
+    )
+    assert logger.verify_integrity() is False
+    logger.close()
+
+    gw = SecurityGateway()
+    try:
+        client = TestClient(create_app(gateway=gw, api_key="test-key"))
+        resp = client.get("/health")
+        assert resp.status_code == 200
+        assert resp.headers["x-content-type-options"] == "nosniff"
+        assert resp.headers["x-frame-options"] == "DENY"
+        assert resp.headers["referrer-policy"] == "no-referrer"
+        assert "frame-ancestors 'none'" in resp.headers["content-security-policy"]
+
+        oversized = client.post(
+            "/evaluate",
+            headers={"X-API-Key": "test-key", "Content-Length": "300000"},
+            content=b"{}",
+        )
+        assert oversized.status_code == 413
+    finally:
+        gw.close()

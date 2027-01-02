@@ -6,6 +6,7 @@ blocked and pending-review operations never produce execution records.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 import threading
@@ -58,6 +59,14 @@ class AuditLogger:
                 self._conn.execute(
                     "ALTER TABLE security_decisions ADD COLUMN evaluation_ms REAL NOT NULL DEFAULT 0.0"
                 )
+            if "prev_hash" not in cols:
+                self._conn.execute(
+                    "ALTER TABLE security_decisions ADD COLUMN prev_hash TEXT NOT NULL DEFAULT ''"
+                )
+            if "entry_hash" not in cols:
+                self._conn.execute(
+                    "ALTER TABLE security_decisions ADD COLUMN entry_hash TEXT NOT NULL DEFAULT ''"
+                )
             self._conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS execution_logs (
@@ -72,6 +81,33 @@ class AuditLogger:
                 )
                 """
             )
+
+    @staticmethod
+    def _compute_entry_hash(
+        prev_hash: str,
+        request_id: str,
+        session_id: str,
+        agent_id: str,
+        tool_name: str,
+        arguments_json: str,
+        decision: str,
+        reason: str,
+        created_at: str,
+    ) -> str:
+        payload = "|".join(
+            (
+                prev_hash,
+                request_id,
+                session_id,
+                agent_id,
+                tool_name,
+                arguments_json,
+                decision,
+                reason,
+                created_at,
+            )
+        )
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
     def log_decision(
         self,
@@ -89,21 +125,39 @@ class AuditLogger:
         taints_after: Sequence[str],
         evaluation_ms: float = 0.0,
     ) -> None:
+        args_json = json.dumps(dict(arguments), sort_keys=True, default=str)
+        created_at = _utc_now()
         with self._lock, self._conn:
+            last = self._conn.execute(
+                "SELECT entry_hash FROM security_decisions ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            prev_hash = str(last["entry_hash"]) if last and last["entry_hash"] else "GENESIS"
+            entry_hash = self._compute_entry_hash(
+                prev_hash,
+                request_id,
+                session_id,
+                agent_id,
+                tool_name,
+                args_json,
+                decision,
+                reason,
+                created_at,
+            )
             self._conn.execute(
                 """
                 INSERT INTO security_decisions (
                     request_id, session_id, agent_id, tool_name, arguments_json,
                     decision, reason, matched_policies_json, evidence_json,
-                    taints_before_json, taints_after_json, evaluation_ms, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    taints_before_json, taints_after_json, evaluation_ms, created_at,
+                    prev_hash, entry_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     request_id,
                     session_id,
                     agent_id,
                     tool_name,
-                    json.dumps(dict(arguments), sort_keys=True, default=str),
+                    args_json,
                     decision,
                     reason,
                     json.dumps(list(matched_policies)),
@@ -111,9 +165,44 @@ class AuditLogger:
                     json.dumps(sorted(taints_before)),
                     json.dumps(sorted(taints_after)),
                     round(float(evaluation_ms), 3),
-                    _utc_now(),
+                    created_at,
+                    prev_hash,
+                    entry_hash,
                 ),
             )
+
+    def verify_integrity(self) -> bool:
+        """Verify the SHA-256 hash chain across all recorded security decisions."""
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT request_id, session_id, agent_id, tool_name, arguments_json,
+                       decision, reason, created_at, prev_hash, entry_hash
+                FROM security_decisions
+                ORDER BY rowid ASC
+                """
+            ).fetchall()
+        expected_prev = "GENESIS"
+        for row in rows:
+            if not row["entry_hash"]:
+                continue
+            if row["prev_hash"] != expected_prev:
+                return False
+            recomputed = self._compute_entry_hash(
+                row["prev_hash"],
+                row["request_id"],
+                row["session_id"],
+                row["agent_id"],
+                row["tool_name"],
+                row["arguments_json"],
+                row["decision"],
+                row["reason"],
+                row["created_at"],
+            )
+            if recomputed != row["entry_hash"]:
+                return False
+            expected_prev = row["entry_hash"]
+        return True
 
     def log_execution(
         self,

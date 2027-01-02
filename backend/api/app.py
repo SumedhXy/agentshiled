@@ -20,8 +20,9 @@ from pathlib import Path
 import secrets
 from typing import Any, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
@@ -319,14 +320,56 @@ def create_app(
         version="0.2.0",
         description="Management, analytics, causal attack-graph, and approval API for AgentShield.",
     )
+    env_origins = [
+        o.strip()
+        for o in os.environ.get("AGENTSHIELD_ALLOWED_ORIGINS", "").split(",")
+        if o.strip()
+    ]
+    resolved_origins = cors_origins or env_origins or ["http://localhost:5173", "http://127.0.0.1:5173"]
+
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins
-        or ["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_origins=resolved_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-API-Key"],
     )
+
+    max_body_bytes = 262_144  # 256 KB request body limit
+
+    @app.middleware("http")
+    async def security_hardening_middleware(request: Request, call_next: Any) -> Any:
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > max_body_bytes:
+                    return JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request payload exceeds 256 KB limit."},
+                    )
+            except ValueError:
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Invalid Content-Length header."},
+                )
+
+        response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' 'unsafe-inline'; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' https://fonts.gstatic.com; "
+            "img-src 'self' data:; "
+            "connect-src 'self' http://127.0.0.1:8000 http://localhost:8000; "
+            "frame-ancestors 'none'"
+        )
+        if request.url.path.startswith(("/evaluate", "/demo-agent", "/benchmark", "/events", "/metrics", "/approvals", "/policies", "/tools")):
+            response.headers["Cache-Control"] = "no-store"
+        return response
     app.state.gateway = active_gateway
     app.state.registry = active_registry
 
