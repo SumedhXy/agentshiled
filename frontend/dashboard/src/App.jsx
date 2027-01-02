@@ -250,7 +250,7 @@ function MetricBar({ label, rawTitle, count, max, barClass = "bg-[#059669]" }) {
 }
 
 export default function App() {
-  const [authed, setAuthed] = useState(Boolean(getApiKey()));
+  const [authed, setAuthed] = useState(true);
   const [apiBaseInput, setApiBaseInput] = useState(getApiBase());
   const [showAdvancedAuth, setShowAdvancedAuth] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState(getApiKey());
@@ -317,7 +317,6 @@ export default function App() {
   }, []);
 
   const loadAll = useCallback(async () => {
-    if (!getApiKey()) return;
     const connGen = connectionGenRef.current;
     const reqSeq = ++refreshSeqRef.current;
     setLoading(true);

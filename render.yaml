@@ -6,6 +6,8 @@ services:
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
+      - key: AGENTSHIELD_PUBLIC_DEMO
+        value: "true"
       - key: AGENTSHIELD_API_KEY
         generateValue: true
       - key: AGENTSHIELD_ALLOWED_ORIGINS

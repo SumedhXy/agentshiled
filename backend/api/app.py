@@ -270,6 +270,7 @@ def create_app(
     registry: ToolRegistry | None = None,
     api_key: str | None = None,
     cors_origins: list[str] | None = None,
+    public_demo: bool | None = None,
 ) -> FastAPI:
     """Create a FastAPI app wired to SecurityGateway and ToolRegistry."""
     active_gateway = gateway or SecurityGateway()
@@ -277,6 +278,14 @@ def create_app(
     configured_key = (
         api_key if api_key is not None else os.environ.get("AGENTSHIELD_API_KEY", "")
     ).strip()
+    is_public_demo = (
+        public_demo
+        if public_demo is not None
+        else (
+            api_key is None
+            and os.environ.get("AGENTSHIELD_PUBLIC_DEMO", "true").strip().lower() != "false"
+        )
+    )
 
     if not active_registry.list_all():
         for name, server_name, description in _DEFAULT_TOOLS:
@@ -290,6 +299,8 @@ def create_app(
         x_api_key: str | None = Header(default=None, alias="X-API-Key"),
         authorization: str | None = Header(default=None, alias="Authorization"),
     ) -> None:
+        if is_public_demo:
+            return
         if not configured_key:
             raise HTTPException(
                 status_code=503,
