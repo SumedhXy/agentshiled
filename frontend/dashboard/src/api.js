@@ -113,4 +113,5 @@ export const api = {
       },
       60000
     ),
+  verifyAudit: () => request("/audit/verify"),
 };

@@ -432,6 +432,15 @@ def create_app(
             "executions": executions,
         }
 
+    @app.get("/audit/verify", dependencies=[Depends(require_api_key)])
+    def verify_audit_integrity() -> dict[str, Any]:
+        """Verify the SHA-256 hash chain across all stored security decisions."""
+        return {
+            "intact": active_gateway.audit_logger.verify_integrity(),
+            "algorithm": "SHA-256",
+            "total_decisions": len(active_gateway.audit_logger.get_decisions()),
+        }
+
     @app.get("/metrics", dependencies=[Depends(require_api_key)])
     def get_metrics(session_id: str | None = Query(default=None)) -> dict[str, Any]:
         decisions = active_gateway.audit_logger.get_decisions(session_id=session_id)
