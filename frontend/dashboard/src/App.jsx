@@ -24,8 +24,63 @@ import DecryptReveal from "./components/DecryptReveal";
 import IsometricGatewayFigure from "./components/IsometricGatewayFigure";
 import SpaceStars from "./components/SpaceStars";
 import ThreeNetwork from "./components/ThreeNetwork";
-import { GlassButton } from "@/components/liquid-glass/glass-button";
-import { GlassTabs } from "@/components/liquid-glass/glass-tabs";
+
+function GlassButton({
+  type = "button",
+  size = "md",
+  material = "clear",
+  className = "",
+  disabled = false,
+  onClick,
+  children,
+}) {
+  const sizeCls = size === "sm" ? "h-8 px-3 text-xs" : "h-10 px-4 text-sm";
+  const baseCls =
+    material === "tinted"
+      ? "shadow-sm hover:opacity-95"
+      : "border border-[#E2E8F0] bg-white text-[#0F172A] shadow-sm hover:bg-[#F8FAFC] hover:border-[#CBD5E1]";
+  return (
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex items-center justify-center rounded-xl font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] disabled:opacity-50 ${sizeCls} ${baseCls} ${className}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function GlassTabs({ options = [], value, onValueChange, size = "sm", ...aria }) {
+  const padCls = size === "sm" ? "px-3 py-1.5 text-xs" : "px-3.5 py-2 text-sm";
+  return (
+    <div
+      role="tablist"
+      {...aria}
+      className="inline-flex items-center gap-1 rounded-full border border-[#E2E8F0] bg-[#F1F5F9] p-1"
+    >
+      {options.map((opt) => {
+        const active = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onValueChange?.(opt.value)}
+            className={`rounded-full font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${padCls} ${
+              active
+                ? "bg-[#0F172A] text-white shadow-sm"
+                : "text-[#475569] hover:bg-white/80 hover:text-[#0F172A]"
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 const NAV_ITEMS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
