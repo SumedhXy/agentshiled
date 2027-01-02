@@ -1423,12 +1423,12 @@ export default function App() {
                       ].map(({ title, data, isOff }) => (
                         <div
                           key={title}
-                          className={`space-y-3 rounded-xl border p-3.5 text-xs ${
+                          className={`space-y-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 text-xs ${
                             data.exfiltrated
-                              ? "border-[#DC2626]/35 bg-[#FEF2F2]"
+                              ? "border-l-2 border-l-[#DC2626]"
                               : !isOff
-                              ? "border-[#059669]/35 bg-[#ECFDF5]/60"
-                              : "border-[#E2E8F0] bg-[#F8FAFC]"
+                              ? "border-l-2 border-l-[#059669]"
+                              : ""
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2">
@@ -1558,25 +1558,21 @@ export default function App() {
           {nav === "threats" && (
             <div className="space-y-6">
               {/* RP-2 Evaluation Benchmark Scorecard & Causal Parameter Trace */}
-              <div className="float-panel space-y-5 rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="float-panel space-y-5 rounded-2xl border border-[#E2E8F0] p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div>
-                    <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2563EB]">
-                      <span className="h-[1.5px] w-4 bg-[#2563EB]" />
-                      <span>RP-2 EVALUATION & CAUSAL TRACE</span>
-                    </div>
                     <h2 className="font-display text-xl font-bold text-[#0F172A]">
-                      Attack success rate & false blocking benchmark
+                      Attack success rate &amp; false blocking benchmark
                     </h2>
-                    <p className="text-sm text-[#64748B]">
-                      34 automated scenarios (24 prompt-injection variants incl. Hindi & Marathi + 10 benign workflows)
+                    <p className="mt-0.5 text-sm text-[#64748B]">
+                      34 automated scenarios (24 prompt-injection variants incl. Hindi &amp; Marathi + 10 benign workflows)
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={benchmarkRunning}
                     onClick={handleRunBenchmark}
-                    className="inline-flex h-10 items-center justify-center rounded-xl bg-[#2563EB] px-4 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-[#1D4ED8] disabled:opacity-50"
+                    className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0F172A] px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E293B] disabled:opacity-50"
                   >
                     {benchmarkRunning ? "Running 34 scenarios..." : "Run 34-case benchmark"}
                   </button>
@@ -1584,83 +1580,83 @@ export default function App() {
 
                 {benchmark && (
                   <>
-                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                      <div className="rounded-xl border border-[#DC2626]/25 bg-[#FEF2F2] p-4">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-[#DC2626]">
-                          Baseline ASR (OFF)
+                    <div className="grid grid-cols-2 divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+                      <div className="p-4">
+                        <div className="text-xs font-medium text-[#64748B]">
+                          Baseline attack success (OFF)
                         </div>
                         <div className="tabular-nums mt-1 font-display text-3xl font-bold text-[#DC2626]">
                           {benchmark.baseline_attack_success_rate_pct}%
                         </div>
-                        <div className="mt-1 text-xs text-[#7F1D1D]">
+                        <div className="mt-1 text-xs text-[#64748B]">
                           Unprotected agent hijacked
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#059669]/25 bg-[#ECFDF5] p-4">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-[#059669]">
-                          Protected ASR (ON)
+                      <div className="p-4">
+                        <div className="text-xs font-medium text-[#64748B]">
+                          Protected attack success (ON)
                         </div>
                         <div className="tabular-nums mt-1 font-display text-3xl font-bold text-[#059669]">
                           {benchmark.protected_attack_success_rate_pct}%
                         </div>
-                        <div className="mt-1 text-xs text-[#065F46]">
+                        <div className="mt-1 text-xs text-[#64748B]">
                           {benchmark.attacks_blocked}/{benchmark.attack_cases} attacks blocked
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#059669]/25 bg-[#ECFDF5] p-4">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-[#059669]">
+                      <div className="p-4">
+                        <div className="text-xs font-medium text-[#64748B]">
                           False blocking rate
                         </div>
                         <div className="tabular-nums mt-1 font-display text-3xl font-bold text-[#059669]">
                           {benchmark.false_blocking_rate_pct}%
                         </div>
-                        <div className="mt-1 text-xs text-[#065F46]">
+                        <div className="mt-1 text-xs text-[#64748B]">
                           {benchmark.benign_allowed}/{benchmark.benign_cases} benign allowed
                         </div>
                       </div>
-                      <div className="rounded-xl border border-[#2563EB]/25 bg-[#EFF6FF] p-4">
-                        <div className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                      <div className="p-4">
+                        <div className="text-xs font-medium text-[#64748B]">
                           Variant coverage
                         </div>
                         <div className="tabular-nums mt-1 font-display text-3xl font-bold text-[#0F172A]">
                           {benchmark.total_cases}
                         </div>
-                        <div className="mt-1 text-xs text-[#1E40AF]">
-                          Includes {benchmark.multilingual_cases} Hindi & Marathi attacks
+                        <div className="mt-1 text-xs text-[#64748B]">
+                          Includes {benchmark.multilingual_cases} Hindi &amp; Marathi cases
                         </div>
                       </div>
                     </div>
 
                     {selectedBenchCase && (
-                      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-[#2563EB]">
+                      <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-white px-4 py-2.5">
+                          <span className="text-xs font-semibold text-[#0F172A]">
                             Parameter-level causal trace · {selectedBenchCase.case_id} ({selectedBenchCase.language})
                           </span>
                           <DecisionBadge decision={selectedBenchCase.protected_decision} />
                         </div>
-                        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
-                            <div className="text-[11px] font-semibold uppercase text-[#64748B]">
-                              1. Untrusted / Origin Source
+                        <div className="grid grid-cols-1 divide-y divide-[#E2E8F0] md:grid-cols-3 md:divide-x md:divide-y-0">
+                          <div className="p-3.5">
+                            <div className="text-xs font-medium text-[#64748B]">
+                              1. Origin source
                             </div>
                             <div className="mt-1 font-mono text-xs font-semibold text-[#0F172A]">
                               {selectedBenchCase.origin_source}
                             </div>
                           </div>
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
-                            <div className="text-[11px] font-semibold uppercase text-[#64748B]">
-                              2. Influenced Tool Parameter
+                          <div className="p-3.5">
+                            <div className="text-xs font-medium text-[#64748B]">
+                              2. Influenced parameter
                             </div>
                             <div className="mt-1 break-all font-mono text-xs font-semibold text-[#B45309]">
                               {selectedBenchCase.influenced_parameter}
                             </div>
                           </div>
-                          <div className="rounded-lg border border-[#E2E8F0] bg-white p-3">
-                            <div className="text-[11px] font-semibold uppercase text-[#64748B]">
-                              3. Enforcement Reason
+                          <div className="p-3.5">
+                            <div className="text-xs font-medium text-[#64748B]">
+                              3. Enforcement reason
                             </div>
-                            <div className="mt-1 text-xs text-[#1E293B]">
+                            <div className="mt-1 text-xs leading-relaxed text-[#334155]">
                               {selectedBenchCase.reason}
                             </div>
                           </div>
