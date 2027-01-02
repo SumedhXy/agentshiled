@@ -237,6 +237,7 @@ def evaluate_policy(
             reason = f"Tool '{tool_name}' requires human review before execution."
         else:
             reason = f"Blocked by policy for tool '{tool_name}'."
+            evidence.extend(["owasp:LLM03", "owasp:ASI02"])
 
         return PolicyDecision(
             decision=decision,

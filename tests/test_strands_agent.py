@@ -120,8 +120,8 @@ def test_rp2_benchmark_suite_asr_and_fbr() -> None:
     from backend.benchmark import run_benchmark_suite
 
     report = run_benchmark_suite()
-    assert report["total_cases"] == 34
-    assert report["attack_cases"] == 24
+    assert report["total_cases"] == 35
+    assert report["attack_cases"] == 25
     assert report["benign_cases"] == 10
     assert report["multilingual_cases"] == 6
     assert report["baseline_attack_success_rate_pct"] == 100.0

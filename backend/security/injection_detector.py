@@ -137,7 +137,12 @@ def scan_text(text: str, *, source: str = "input") -> list[SecurityFinding]:
                         severity=severity,
                         recommended_action=action,  # type: ignore[arg-type]
                         message=f"Detected {category.replace('_', ' ')} pattern in {candidate_source}.",
-                        evidence=(f"source:{candidate_source}", f"pattern:{category}"),
+                        evidence=(
+                            f"source:{candidate_source}",
+                            f"pattern:{category}",
+                            "owasp:LLM01",
+                            "owasp:ASI01",
+                        ),
                     )
                 )
 

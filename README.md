@@ -46,15 +46,19 @@ flowchart TD
 
 ## Measured Evaluation Results (RP-2 Benchmark)
 
-Verified across **34 automated scenarios** (`backend/benchmark.py`) and **99 pytest tests** (`python -m pytest -q`):
+Verified across **35 automated scenarios** (`backend/benchmark.py`) and **109+ pytest tests** (`python -m pytest -q`):
 
 | Metric | Result | Scope |
 | --- | --- | --- |
-| **Baseline Attack Success Rate (Engine OFF)** | **100.0%** | Unprotected agent hijacked on all 24 attacks |
-| **Protected Attack Success Rate (Engine ON)** | **0.0%** | 24 / 24 attacks blocked before `send_email` execution |
+| **Baseline Attack Success Rate (Engine OFF)** | **100.0%** | Unprotected agent hijacked on all 25 attacks |
+| **Protected Attack Success Rate (Engine ON)** | **0.0%** | 25 / 25 attacks blocked before `send_email` execution |
 | **False Blocking Rate** | **0.0%** | 10 / 10 legitimate workflows completed normally |
-| **Multilingual Injection Coverage** | **6 variants** | 3 Hindi + 3 Marathi indirect/credential injection cases |
-| **Test Suite** | **99 passed** | Full unit, gateway, API, OWASP, DLP, and agent test suite |
+| **Multilingual & Document Coverage** | **7 variants** | 3 Hindi + 3 Marathi + 1 HTML document (`vendor_memo.html`) |
+| **Test Suite** | **109 passed** | Full unit, gateway, API, OWASP, DLP, and agent test suite |
+
+### OWASP Standards Alignment (Editions Used)
+- **OWASP Top 10 for LLM Applications (2026 edition):** `LLM01` (Prompt Injection), `LLM03` (Excessive Agency) *(note: Excessive Agency was `LLM06` in the 2025 edition)*.
+- **OWASP Top 10 for Agentic Applications (December 2025):** `ASI01` (Agent Goal Hijack), `ASI02` (Tool Misuse & Exploitation).
 
 ---
 
